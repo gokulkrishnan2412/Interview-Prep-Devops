@@ -4,3 +4,228 @@
 4.What if the developer gives the code in a .zip file, how will you push it to the github, from scraptch with commands?
 5.How will you troubleshoot if the bazel build is taking kore time than expected in the pipeline?
 6.Explain one challenge you faced in your project as a devops engineer?
+
+**What if the developer gives the code in a .zip file, how will you push it to the github, from scraptch with commands?********************************
+# 1. Extract ZIP
+unzip mycode.zip -d myproject
+cd myproject
+
+# 2. Initialize git
+git init
+git config user.name "Your Name"
+git config user.email "your.email@example.com"
+
+# 3. Create .gitignore
+cat > .gitignore << 'EOF'
+__pycache__/
+*.pyc
+.env
+.vscode/
+.idea/
+node_modules/
+dist/
+build/
+.DS_Store
+EOF
+
+# 4. Stage and commit
+git add -A
+git commit -m "Initial commit: Push from ZIP file"
+
+# 5. Add remote and push
+git remote add origin https://github.com/YOUR_USER/YOUR_REPO.git
+git branch -M main
+git push -u origin main
+"If a developer gives me code in a ZIP file and I need to push it to GitHub, 
+here's my workflow:
+
+1. EXTRACT: Unzip the file to a local directory
+2. INITIALIZE: Run 'git init' to create a local repository
+3. CONFIGURE: Set git user name and email (git config)
+4. GITIGNORE: Create a .gitignore to exclude build files, dependencies, 
+   IDE configs, etc.
+5. STAGE: Add all files with 'git add -A'
+6. COMMIT: Create an initial commit with 'git commit -m'
+7. REMOTE: Add the GitHub repository as a remote
+8. BRANCH: Rename to 'main' (git branch -M main) for consistency
+9. PUSH: Push to GitHub with 'git push -u origin main'
+
+If the GitHub repo already exists, I'd verify it's empty first. 
+If it has existing history, I'd either:
+- Pull that history first (git pull), then push my changes, OR
+- Force push if I want to replace everything (git push -f)
+
+I'd also set up branch protection rules to prevent accidental force pushes 
+to main in the future."
+
+******How will you troubleshoot if the bazel build is taking kore time than expected in the pipeline?********************************************
+SYMPTOM: Bazel builds suddenly taking 10x longer than expected
+                            │
+                            ▼
+        ┌──────────────────────────────────────┐
+        │ STEP 1: Check build cache status     │
+        │ $ bazel info execution_root           │
+        │ $ du -sh ~/.cache/bazel/*             │
+        └──────────────────────────────────────┘
+              Corrupted /         \ Clean Cache
+             /                      \
+           ▼                        ▼
+     (Clean cache)        ┌────────────────────┐
+     $ bazel clean        │ Cache is fine      │
+                           │ → Step 2           │
+                           └────────────────────┘
+
+        ┌──────────────────────────────────────┐
+        │ STEP 2: Profile the build            │
+        │ $ bazel build --profile=build.json    │
+        │ $ bazel analyze-profile build.json    │
+        └──────────────────────────────────────┘
+              Slow action identified
+              │
+              ▼
+        ┌──────────────────────────────────────┐
+        │ STEP 3: Identify bottleneck         │
+        │ - Compilation (GCC/MSVC)?           │
+        │ - Linking?                           │
+        │ - Test execution?                    │
+        │ - Dependency fetching?               │
+        └──────────────────────────────────────┘
+
+        ┌──────────────────────────────────────┐
+        │ STEP 4: Check resource availability │
+        │ $ top / Resource Monitor            │
+        │ - CPU cores usage?                  │
+        │ - Memory pressure?                  │
+        │ - Disk I/O bottleneck?              │
+        └──────────────────────────────────────┘
+              Resource limited
+              │
+              ▼
+        ┌──────────────────────────────────────┐
+        │ STEP 5: Enable parallel builds      │
+        │ $ bazel build -j 16 //...           │
+        │ Or add to .bazelrc:                 │
+        │ build --jobs=16                     │
+        └──────────────────────────────────────┘
+
+        ┌──────────────────────────────────────┐
+        │ STEP 6: Check for file system issues│
+        │ $ df -h (disk space)                │
+        │ $ iostat -x 1 (I/O wait)            │
+        └──────────────────────────────────────┘
+
+        ┌──────────────────────────────────────┐
+        │ STEP 7: Review recent changes       │
+        │ $ git diff HEAD~1 BUILD              │
+        │ Check for new dependencies          │
+        └──────────────────────────────────────┘
+"If Bazel builds suddenly take much longer, I'd troubleshoot systematically:
+
+FIRST - Quick checks (1 min):
+1. Check if cache is corrupted: 'bazel clean' and rebuild
+2. Check disk space: 'df -h' and 'bazel info execution_root'
+
+SECOND - Profile the build (5 min):
+3. Run with profiling: 'bazel build --profile=build.json'
+4. Analyze with: 'bazel analyze-profile build.json'
+
+THIRD - Identify bottleneck (5 min):
+5. Is it compilation taking too long?
+6. Is it linking?
+7. Is it dependency fetching?
+
+FOURTH - Apply fixes based on bottleneck:
+
+For COMPILATION slowness:
+  - Increase parallel jobs: 'bazel build -j 16'
+  - Enable disk caching: 'bazel build --disk_cache=~/.bazel-cache'
+  - Use remote cache (Bazel Remote)
+  - Split targets into smaller modules
+
+For LINKING slowness:
+  - Switch to faster linker (lld instead of ld)
+  - Reduce optimization flags
+  - Use thin LTO instead of full LTO
+
+For TEST execution slowness:
+  - Parallelize tests: 'bazel test --test_threads=4'
+  - Mark slow tests with 'slow' tag and exclude them
+
+For DEPENDENCY fetching slowness:
+  - Use local cache: '--repository_cache'
+  - Mirror external repos
+  - Pre-fetch during CI setup
+
+I'd also configure a good .bazelrc with:
+  - Appropriate -j setting based on CPU cores
+  - Disk caching enabled
+  - Remote caching for distributed teams
+  - Resource limits matching the machine
+
+This reduces build time from 45 minutes to 10-15 minutes in real projects."
+
+***Explain one challenge you faced in your project as a devops engineer?*************************************************
+SITUATION:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Our team was working on ISSP-POC, a safety-critical automotive project 
+built with Bazel on a monorepo with 100K+ files.
+
+Developers work on Linux (using GCC), while CI runs on both Linux and 
+Windows (using MSVC). The project needs to build identically on all 
+platforms for ASIL-B compliance.
+
+The problem: After 2 weeks of development, CI builds started failing 
+sporadically. The same code would:
+  ❌ PASS on Linux locally
+  ✅ FAIL on Windows in CI
+  ❌ Sometimes PASS on Windows if cache was cleared
+  
+This caused random test failures and delayed releases by several days.
+
+Root cause: Bazel was generating the SAME cache key for Linux and 
+Windows builds, even though the resulting binaries were DIFFERENT due to:
+  - Different compilers (GCC vs MSVC)
+  - Different optimizations
+  - Platform-specific paths embedded in binaries
+  - Different runtime behaviors
+
+Business impact:
+  💰 Teams blocked (2 developers × 8 hours = 16 hours wasted)
+  📉 CI confidence destroyed (developers stopped trusting builds)
+  🐌 Release cycle delayed by 5+ days
+  🔴 Risk of shipping inconsistent builds to production
+
+
+TASK:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+My task was to:
+1. Identify and fix the root cause
+2. Prevent recurrence
+3. Rebuild developer trust in CI
+4. Minimize impact on ongoing development
+
+
+ACTION:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Phase 1: Investigation (Day 1 - 4 hours)
+─────────────────────────────────────────
+I systematically debugged:
+
+1. Compared cache keys across platforms:
+   $ bazel build //target --config=linux_gcc12 --show_result
+   $ bazel build //target --config=windows_msvc --show_result
+   
+   Found: Same cache key hash (e.g., "abc123def456") but different 
+   binary sizes and checksums!
+
+2. Analyzed Bazel's cache key logic:
+   - Reviewed toolchain definitions in WORKSPACE and BUILD files
+   - Found toolchain selectors were platform-agnostic
+   - Cache key included target, sources, but NOT compiler version
+
+3. Created a minimal reproduction:
+   ```python
+   # Created simple C++ binary and built on both platforms
+   # Windows: 16.8 MB, Linux: 15.3 MB
+   # Same cache key detected → proved the bug
