@@ -1,0 +1,5 @@
+1. Self intro
+2. Write a pythin code to take the report of the logs in the pipline builds and save it in a csv file?
+3. What will happen if a server is running and all the users are not able to access your server, how will you troubleshoot it?
+4.What if the developer gives the code in a .zip file, how will you push it to the github, from scraptch with commands?
+5.How will you troubleshoot if the bazel build is taking kore time than expected in the pipeline?
